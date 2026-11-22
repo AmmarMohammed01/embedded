@@ -1,3 +1,5 @@
+# ---- Added for ATmega328p ----
+
 # Build directories
 build/
 
@@ -18,9 +20,6 @@ a.out
 # Editor files
 .vscode/
 
-# macOS
-.DS_Store
-
 # Hidden
 hidden
 
@@ -28,3 +27,21 @@ hidden
 compile_flags.txt
 
 007-i2c/01-learn-twi/schematic/tmp1075_i2c_kicad/.history/
+
+# ---- Added for MSP432P4111 & CCS ----
+
+# CCS generated build output
+Debug/
+Release/
+
+# CCS generated files
+.xdchelp
+.config/
+.launches/
+
+# Workspace metadata (only if workspace is inside repository)
+.metadata/
+
+# ---- Operating system files ----
+.DS_Store
+Thumbs.db
