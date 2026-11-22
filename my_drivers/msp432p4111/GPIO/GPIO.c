@@ -1,4 +1,4 @@
-// 2026-11-17, Hardware Independent GPIO Driver practice, Ammar Mohammed
+// MSP432P4111 GPIO Driver
 #include <stddef.h> //for NULL, also has size_t
 #include <stdint.h>
 #include "GPIO.h"
@@ -18,14 +18,6 @@ typedef struct {
 	volatile uint8_t *REN;
 } GPIO_PortRegisters;
 
-typedef enum {
-	GPIO_SELECT_GENERAL,
-	GPIO_SELECT_PRIMARY,
-	GPIO_SELECT_SECONDARY,
-	GPIO_SELECT_TERTIARY
-} GPIO_FunctionSelect;
-
-// static GPIO_Direction pinDirection[GPIO_PORT_COUNT][GPIO_PIN_COUNT]; // could remove this since portRegisters.DIR is tracking this now
 static GPIO_InitStatus pinInitialized[GPIO_PORT_COUNT][GPIO_PIN_COUNT];
 
 static GPIO_Status GPIO_getPortRegisters(GPIO_Port port, GPIO_PortRegisters *resultRegisters);
@@ -43,7 +35,6 @@ GPIO_Status GPIO_init(GPIO_Port port, uint8_t pin, GPIO_Direction direction, GPI
 		return GPIO_STATUS_INVALID_ARGUMENT;
 	}
 
-	// resolve the port using GPIO_getPortRegisters()
 	GPIO_PortRegisters portRegisters;
 	GPIO_Status portRegisterStatus = GPIO_getPortRegisters(port, &portRegisters);
 	if (portRegisterStatus != GPIO_STATUS_SUCCESS) {
@@ -58,15 +49,7 @@ GPIO_Status GPIO_init(GPIO_Port port, uint8_t pin, GPIO_Direction direction, GPI
 		}
 	}
 	
-	// select the GPIO peripheral function using SEL0 and SEL1
-	// if (functionSelect == GPIO_SELECT_GENERAL) // TODO: Ask about this, should other function selects be allowed
-	// *(portRegisters.SEL0) &= ~(1 << pin); // previous implementation, fine but use pinMask now
-	*(portRegisters.SEL0) &= ~pinMask;
-	*(portRegisters.SEL1) &= ~pinMask;
-
-	// configure the direction using DIR
 	if (direction == GPIO_OUTPUT) {
-		// *(portRegisters.DIR) = direction; // Initial implementation: this is a mistake. DIR is 8-bits. I am setting one bit. Not even selecting the correct bit.
 		*(portRegisters.REN) &= ~pinMask;
 
 		if (initialOutputValue == GPIO_HIGH) {
@@ -80,12 +63,6 @@ GPIO_Status GPIO_init(GPIO_Port port, uint8_t pin, GPIO_Direction direction, GPI
 		*(portRegisters.DIR) &= ~pinMask;
 		*(portRegisters.REN) &= ~pinMask;
 	} else if (direction == GPIO_INPUT_PULLDOWN) {
-		/*
-		*(portRegisters.REN) &= ~pinMask; // temporarily disable resistor to prevent sudden configuration changes when setting OUT register
-		*(portRegisters.OUT) &= ~pinMask;
-		*(portRegisters.REN) |= pinMask;
-		*(portRegisters.DIR) &= ~pinMask;
-		*/
 		*(portRegisters.DIR) &= ~pinMask;  // Stop driving the pin
 		*(portRegisters.REN) &= ~pinMask; // Disable resistor
 		*(portRegisters.OUT) &= ~pinMask; // Select pull-down
@@ -97,7 +74,8 @@ GPIO_Status GPIO_init(GPIO_Port port, uint8_t pin, GPIO_Direction direction, GPI
 		*(portRegisters.REN) |= pinMask;
 	}
 
-	// pinDirection[port][pin] = direction;
+	*(portRegisters.SEL0) &= ~pinMask;
+	*(portRegisters.SEL1) &= ~pinMask;
 
 	pinInitialized[port][pin] = GPIO_INITIALIZED;
 
@@ -125,12 +103,10 @@ GPIO_Status GPIO_write(GPIO_Port port, uint8_t pin, GPIO_Value value) {
 
 	uint8_t pinMask = (1U << pin);
 
-	// if (pinDirection[port][pin] != GPIO_OUTPUT) { return GPIO_STATUS_INVALID_STATE; }
 	if ((*(portRegisters.DIR) & pinMask) == 0U) {
 		return GPIO_STATUS_INVALID_STATE;
 	}
 
-	// actually write value to GPIO
 	if (value == GPIO_HIGH) {
 		*(portRegisters.OUT) |= pinMask;
 	} else {
@@ -159,9 +135,6 @@ GPIO_Status GPIO_read(GPIO_Port port, uint8_t pin, GPIO_Value *resultValue) {
 		return GPIO_STATUS_INVALID_STATE;
 	}
 
-	// actually read value from GPIO
-	// *resultValue = *(portRegisters.IN); // Initial Implementation, returns all the 8-bits. Need to return only the bit related to the pin.
-	
 	uint8_t pinMask = (1U << pin);
 	if (*(portRegisters.IN) & pinMask) {
 		*resultValue = GPIO_HIGH;
