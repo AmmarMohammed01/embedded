@@ -1,5 +1,4 @@
 #include <stddef.h> //for NULL, also has size_t
-#include <stdint.h>
 #include "GPIO.h"
 #include "msp.h"
 
