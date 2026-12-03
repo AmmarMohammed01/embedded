@@ -8,7 +8,7 @@
 static void TimerA_init(void);
 static void GPIO_interrupt_init(void);
 
-volatile uint8_t debounceComplete = 0;
+static volatile uint8_t debounceComplete = 0;
 
 int main(void)
 {
@@ -39,10 +39,8 @@ int main(void)
         __disable_irq();
         debounceFlag = debounceComplete;
         debounceComplete = 0;
-        //__enable_irq(); //not needed since PRIMASK will restore previous interrupt state
 
         //restore previous interrupt state
-        // Forgot how to exactly do it, I remember seeing PRIMASK in examples. msp.h gets CMSIS definitions.
         __set_PRIMASK(primask);
 
         //if flag set
@@ -70,6 +68,7 @@ int main(void)
                 }
                 P1->IES |= BIT1; // detect falling edge
             }
+            //NOTE: very brief edge case: if interrupt flag detected right here, it will be cleared next line
             P1->IFG &= ~BIT1; //clear p1.1 flag
             P1->IE |= BIT1; //re-enable p1.1 interrupt
         }
@@ -103,9 +102,6 @@ static void GPIO_interrupt_init(void) {
 
 // Disable P1.1 Interrupt & start Timer_A0 count 20ms
 void PORT1_IRQHandler(void) {
-    //P1->IFG &= ~BIT1; // clear p1.1 interrupt flag
-
-    //better implementation, since this ISR is called for any PORT1 pins interrupt (pins 0-7)
     if (P1->IFG & BIT1) {
         P1->IFG &= ~BIT1;
         P1->IE &= ~BIT1; // disable p1.1 interrupts
@@ -118,27 +114,7 @@ void PORT1_IRQHandler(void) {
 
 // Stop timer, notify main that debounce interval expired
 void TA0_0_IRQHandler(void) {
-    //don't need to clear interrupt flag, ccr0 takes care of it
     TIMER_A0->CTL &= ~TIMER_A_CTL_MC_MASK; //Timer_A Stop mode
     TIMER_A0->CCTL[0] &= ~TIMER_A_CCTLN_CCIFG;
     debounceComplete = 1; //notify main() debounce done
 }
-
-/*
-Debug
-
-Breakpoints:
-- line 110
-- line 115
-- line 122
-
-Successfully able to reach each of the breakpoints an step over.
-Issue:
-- After exiting (stepping over) TA0 handler, cpu returns to the line it was running in main().
-- When stepping over the line in main(), cpu returns to TA0 handler.
-
-Noticed:
-- CCIFG (capture compare interrupt flag) is always set to 1, it never clears.
-- Policy: page 795 of TRM states software can set and clear CCIFG. so it is application programmer's responsibility to clear CCIFG.
-
-*/
