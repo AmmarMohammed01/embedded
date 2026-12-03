@@ -120,6 +120,7 @@ void PORT1_IRQHandler(void) {
 void TA0_0_IRQHandler(void) {
     //don't need to clear interrupt flag, ccr0 takes care of it
     TIMER_A0->CTL &= ~TIMER_A_CTL_MC_MASK; //Timer_A Stop mode
+    TIMER_A0->CCTL[0] &= ~TIMER_A_CCTLN_CCIFG;
     debounceComplete = 1; //notify main() debounce done
 }
 
